@@ -81,6 +81,11 @@ class Simulator(Node):
     def __init__(self) -> None:
         super().__init__("asket_simulator")
 
+        self._moving_obstacles = self.declare_parameter(
+            "moving_obstacles",
+            True,
+        ).value
+
         self._tf_broadcaster = TransformBroadcaster(self)
         self._static_tf_broadcaster = StaticTransformBroadcaster(self)
         self._publish_map_to_odom()
@@ -170,7 +175,9 @@ class Simulator(Node):
             self._angular_velocity = 0.0
 
         self._integrate_boat_motion()
-        self._update_obstacles()
+
+        if self._moving_obstacles:
+            self._update_obstacles()
 
         self._publish_lidar(now_message)
         self._publish_odom(now_message)

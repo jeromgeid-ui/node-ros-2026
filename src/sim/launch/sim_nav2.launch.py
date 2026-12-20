@@ -15,6 +15,7 @@ from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
 
 
 def generate_launch_description():
@@ -54,6 +55,11 @@ def generate_launch_description():
             "enable_perception",
             default_value="true",
         ),
+        DeclareLaunchArgument(
+            "moving_obstacles",
+            default_value="true",
+            description="Set to false to keep the simulated obstacles still.",
+        ),
     ]
 
     sim_time = {
@@ -66,7 +72,15 @@ def generate_launch_description():
             executable="simulator",
             name="asket_simulator",
             output="screen",
-            parameters=[sim_time],
+            parameters=[
+                {
+                    "moving_obstacles": ParameterValue(
+                        LaunchConfiguration("moving_obstacles"),
+                        value_type=bool,
+                    ),
+                },
+                sim_time,
+            ],
         ),
         Node(
             package="robot_state_publisher",
@@ -141,6 +155,24 @@ def generate_launch_description():
                 LaunchConfiguration("enable_perception")
             ),
             parameters=[sim_time],
+        ),
+        # Nav2's costmaps read /obstacles/fused, which only this node
+        # publishes. With no camera in the sim it passes lidar points through.
+        Node(
+            package="perception",
+            executable="fusion_node",
+            name="fusion_node",
+            output="screen",
+            condition=IfCondition(
+                LaunchConfiguration("enable_perception")
+            ),
+            parameters=[
+                {
+                    "lidar_frame": "lidar",
+                    "camera_frame": "front_camera",
+                },
+                sim_time,
+            ],
         ),
         TimerAction(
             period=3.0,
