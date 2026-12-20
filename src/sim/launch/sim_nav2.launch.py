@@ -86,7 +86,7 @@ def generate_launch_description():
             name="ekf_node",
             output="screen",
             parameters=[
-                bringup_config + "/ekf.yaml",
+                sim_share + "/config/ekf_sim.yaml",
                 sim_time,
             ],
         ),
@@ -112,6 +112,24 @@ def generate_launch_description():
                     "odometry/filtered",
                     "/odometry/filtered",
                 ),
+            ],
+        ),
+        # Nav2 ends at /nav2/cmd_vel; the simulator listens on /cmd_vel.
+        # Same arbitration as bringup/launch/njord.launch.py.
+        Node(
+            package="twist_mux",
+            executable="twist_mux",
+            name="twist_mux",
+            output="screen",
+            remappings=[
+                (
+                    "/cmd_vel_out",
+                    "/cmd_vel",
+                ),
+            ],
+            parameters=[
+                bringup_config + "/twist_mux.yaml",
+                sim_time,
             ],
         ),
         Node(

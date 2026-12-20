@@ -11,7 +11,7 @@ Subscribes:
   /cmd_vel                 geometry_msgs/Twist
 
 TF:
-  map -> odom
+  map -> odom (static)
   base_link -> lidar
 
 The EKF is responsible for publishing:
@@ -29,6 +29,7 @@ from rclpy.node import Node
 from sensor_msgs.msg import Imu
 from sensor_msgs.msg import LaserScan
 from sensor_msgs.msg import NavSatFix
+from tf2_ros import StaticTransformBroadcaster
 from tf2_ros import TransformBroadcaster
 
 
@@ -81,6 +82,8 @@ class Simulator(Node):
         super().__init__("asket_simulator")
 
         self._tf_broadcaster = TransformBroadcaster(self)
+        self._static_tf_broadcaster = StaticTransformBroadcaster(self)
+        self._publish_map_to_odom()
 
         self._scan_publisher = self.create_publisher(
             LaserScan,
@@ -388,6 +391,25 @@ class Simulator(Node):
 
         self._imu_publisher.publish(imu)
 
+    def _publish_map_to_odom(self) -> None:
+        """
+        Publish the constant map -> odom identity once, as a static TF.
+
+        Sent at 10 Hz it lagged the 30 Hz EKF, and Nav2 aborted goals
+        because it could not look up map -> odom at the newest pose time.
+        """
+
+        map_to_odom = TransformStamped()
+
+        map_to_odom.header.stamp = self.get_clock().now().to_msg()
+        map_to_odom.header.frame_id = "map"
+        map_to_odom.child_frame_id = "odom"
+        map_to_odom.transform.rotation.w = 1.0
+
+        self._static_tf_broadcaster.sendTransform(
+            map_to_odom
+        )
+
     def _publish_tf(self, now) -> None:
         """
         Publish transforms owned by the simulator.
@@ -395,17 +417,6 @@ class Simulator(Node):
         The EKF publishes odom -> base_link, so the simulator must not
         publish the same transform.
         """
-
-        map_to_odom = TransformStamped()
-
-        map_to_odom.header.stamp = now
-        map_to_odom.header.frame_id = "map"
-        map_to_odom.child_frame_id = "odom"
-        map_to_odom.transform.rotation.w = 1.0
-
-        self._tf_broadcaster.sendTransform(
-            map_to_odom
-        )
 
         base_to_lidar = TransformStamped()
 
